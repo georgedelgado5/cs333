@@ -26,5 +26,6 @@
 #define DEFAULT_COUNT 0 //don't stop
 #define DEFAULT_WIDTH 100
 
+//user defined methods
 void help(char *);
 #endif // _REXTOP_H

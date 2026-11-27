@@ -25,6 +25,10 @@
 //self created header file
 #include "rextop.h"
 
+//global variables
+volatile sig_atomic_t keep_running = true;
+volatile sig_atomic_t sigint = false;
+
 int main(int argc, char *argv[])
 {
     //bool is_verbose = false;
@@ -75,6 +79,36 @@ int main(int argc, char *argv[])
     {
         fprintf(stderr, "\nToo many arguments provided...");
         exit(INVALID_CMD_OPTION);
+    }
+
+    //set up signals after getopt loop
+
+    //set up poll
+    //will call to poll within loop until condition is met
+    {
+        //set a counter variable
+        //int display_count = 0;
+        /*
+        while(keep_running)
+        {
+            //add a sigint catch to identify if the user typed the letter 'q'
+            if(sigint)
+            {
+                //do things
+                //AND set keep_running to false
+                //keep_running = false;
+            }
+            //do things
+            //increment display counter
+        //    ++display_count;
+
+            //call to poll to monitor file descriptors
+            //poll();
+            {
+
+            }
+        }
+        */
     }
 
     //temp print statement
