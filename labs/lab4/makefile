@@ -8,7 +8,7 @@ ASSIGNMENT= lab4
 CC= gcc
 DEBUG= -g3
 WERROR=
-#WERROR+= -Werror
+WERROR+= -Werror
 WFLAGS= -Wall -Wextra -Wshadow -Wunreachable-code \
 		-Wredundant-decls -Wmissing-declarations \
 		-Wold-style-definition -Wmissing-prototypes \
@@ -32,7 +32,7 @@ all: $(PROGS)
 
 $(PROG1): $(PROG1).o
 	$(CC) -o $(PROG1) $(PROG1).o $(LDFLAGS)
-	chmod $(PERMS) $(PROGS).c
+	chmod $(PERMS) $(PROGS).[ch] [Mm]akefile
 
 $(PROG1).o: $(PROG1).c $(PROG1).h
 	$(CC) $(CFLAGS) -c $(PROG1).c
