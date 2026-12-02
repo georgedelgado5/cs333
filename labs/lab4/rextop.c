@@ -2,10 +2,15 @@
  * gdelgado@pdx.edu
  * cs333
  * lab4
+ *
+ *  The purpose of this program is to create a "top"-like utility.
+ *
 */
 
 #include <stdio.h>
 #include <stdlib.h>
+//man stdint.h(7posix) for uint_t types
+#include <stdint.h>
 #include <getopt.h>
 #include <string.h>
 #include <stdbool.h>
@@ -32,34 +37,34 @@ volatile sig_atomic_t sigint = false;
 
 int main(int argc, char *argv[])
 {
-    struct termios original_termios;
-    struct termios new_termios;
-    //bool is_verbose = false;
+    bool is_verbose = false;
+    bool to_monitor = false;
     int interval = DEFAULT_INTERVAL;
     int count = DEFAULT_COUNT;
     int width = DEFAULT_WIDTH;
 
-    //timer stuff... add notes later
+    struct sigaction act = { 0 };
+    struct termios original_termios;
+    struct termios new_termios;
     struct timespec now;
     struct itimerspec timerspec;
     int timer_fd = -1;
-    //add the following to a bracket section below -> this is for testing purposes
-    //poll stuff... add notes later
     struct pollfd fds[NUM_OF_FDS];
-    fds[STDIN_FILENO].fd = STDIN_FILENO;
-    fds[STDIN_FILENO].events = POLLIN;
-    fds[TIMERFD_NO].fd = timer_fd;
-    fds[TIMERFD_NO].events = POLLIN;
 
     {
         int opt = 0;
 
+        //major issues still exist...
+        //  - "count" and "interval" can cause issues if values given are unrealistic
+        //      - Example:
+        //          count = 100 and interval = 2
+        //          From the OS side, no big deal; From a human readable side, not realistic
         while((opt = getopt(argc, argv, OPTIONS)) != -1)
         {
             switch(opt)
             {
                 case MONITOR:
-                    //add method of checking
+                    to_monitor = true;
                     break;
                 case INTERVAL:
                     sscanf(optarg, "%d", &interval);
@@ -71,7 +76,7 @@ int main(int argc, char *argv[])
                     sscanf(optarg, "%d", &width);
                     break;
                 case VERBOSE:
-                    //is_verbose = true;
+                    is_verbose = true;
                     break;
                 case HELP:
                     help(argv[0]);
@@ -85,41 +90,77 @@ int main(int argc, char *argv[])
         }
     }
 
-    if(argc < 1)
-    {
-        fprintf(stderr, "\nNo arguments provided...");
-        exit(INVALID_CMD_OPTION);
-    }
-
     if(optind < argc)
     {
         fprintf(stderr, "\nToo many arguments provided...");
-        exit(INVALID_CMD_OPTION);
+        exit(EXIT_FAILURE);
     }
 
+    if(is_verbose)
+    {
+        printf("interval: %-d\n", interval);
+        printf("count   : %-d\n", count);
+        printf("width   : %-d\n", width);
+        //pause for "x" second(s) to display AND read verbose text
+        //sleep(1);
+    }
+    
     //set up signals after getopt loop -> see man sigaction(2)
     act.sa_handler = handle_signals;
     //must call sigaction to register SIGQUIT and SIGINT signals
     sigaction(SIGINT, &act, NULL);
     sigaction(SIGQUIT, &act, NULL);
 
-
-    //configure 'q' to replace ctrl+C (^C)
-    //  from Chaney's lab instructions... review each line
+    //configure 'q' to quit instead of ctrl+C (^C)
+    //termios stuff from lab instructions...
     tcgetattr(STDIN_FILENO, &original_termios);
     new_termios = original_termios;
     new_termios.c_lflag &= ~(ICANON | ECHO);
     new_termios.c_cc[VMIN] = 1;
     new_termios.c_cc[VTIME] = 0;
-    //set new character for quit -> see man  termios(3) under "c_cc"
     tcsetattr(STDIN_FILENO, TCSANOW, &new_termios);
+    
+    //set timer stuff from lab instructions...
+    clock_gettime(CLOCK_REALTIME, &now);
+    timerspec.it_value.tv_sec = now.tv_sec + 1;
+    timerspec.it_value.tv_nsec = now.tv_nsec;
+    timerspec.it_interval.tv_sec = interval;
+    timerspec.it_interval.tv_nsec = 0;
+    timer_fd = timerfd_create(CLOCK_REALTIME, 0);
+
+    //file descriptor stuff from lab instructions...
+    fds[STDIN_FILENO].fd = STDIN_FILENO;
+    fds[STDIN_FILENO].events = POLLIN;
+    fds[TIMERFD_NO].fd = timer_fd;
+    fds[TIMERFD_NO].events = POLLIN;
+    
+    if(timer_fd == -1)
+    {
+        fprintf(stderr, "\nFailed to create time file descriptor...");
+        exit(EXIT_FAILURE);
+    }
+    timerfd_settime(timer_fd, TFD_TIMER_ABSTIME, &timerspec, NULL);
 
     //set up poll
-    //will call to poll within loop until condition is met
     {
         int ret;
+        int counter = 0;
+
+        //only if count = 0 -> don't stop
+        if(count == DEFAULT_COUNT)
+        {
+            counter = -1;
+        }
+
         while(keep_running)
         {
+            //check if we have met counter
+            if(counter == count)
+            {
+                printf(CLEAR_SCREEN);
+                break;
+            }
+
             //returns the number of file descriptors that are available to read without blocking. 
             ret = poll(fds, NUM_OF_FDS, TIMEOUT_PARAM);
             //the following section is used for "ctrl+C"; instead of quitting, we keep the loop running and run the system() command
@@ -142,26 +183,32 @@ int main(int argc, char *argv[])
             if(ret == 0)
             {
                 //receive timeout notifications from `timerfd` 
+                fprintf(stderr, "\nA timeout occurred...");
+                close(timer_fd);
+                tcsetattr(STDIN_FILENO, TCSANOW, &original_termios);
+                exit(EXIT_FAILURE);
             }
 
             //one or more file descriptors monitored by `poll()` are ready to have a value `read()`
             //the following section is used for 'q' as a quit method; whereas the handle_signals method handles "ctrl+\"
             if(ret > 0)
             {
-                char key = { '\0' };
-                //will be reading/writing to STDOUT_FILENO here
+                FILE *file = NULL;
+                char key[BUFLEN] = {'\0'};
                 
                 //check if STDIN_FILENO is ready for read
                 if(fds[STDIN_FILENO].revents & POLLIN)
                 {
+                    //only read '1' byte
                     if(-1 == read(STDIN_FILENO, &key, 1))
                     {
                         fprintf(stderr, "\nFailed to read from stdin");
+                        tcsetattr(STDIN_FILENO, TCSANOW, &original_termios);
                         exit(EXIT_SUCCESS);
                     }
 
                     //if signal is SIGQUIT, the signal handler will set "keep_running" variable to false and will get checked at the top of the while loop
-                    if(key == QUIT)
+                    if(strcmp(key, QUIT) == 0)
                     {
                         keep_running = false;
                     }
@@ -170,11 +217,24 @@ int main(int argc, char *argv[])
                 //check if `timerfd` went off
                 if(fds[TIMERFD_NO].revents & POLLIN)
                 {
+                    //per Chaney, nothing to do with read data because we already know the timer went off
+                    char *cmd = CMD_ALL;
+                    char buffer[BUFLEN] = {'\0'};
+                    
+                    //clear data
+                    uint64_t expirations = 0; 
+                    if(-1 == read(timer_fd, &expirations, sizeof(expirations)))
+                    {
+                        fprintf(stderr, "\nFailed to read timerfd...");
+                        close(timer_fd);
+                        tcsetattr(STDIN_FILENO, TCSANOW, &original_termios);
+                        exit(EXIT_FAILURE);
+                    }
+                    
                     //clear screen
-                    //printf(CLEAR_SCREEN);
+                    printf(CLEAR_SCREEN);
 
                     //process command output in a `popen()` loop
-
                     //`popen()` loop
                     //1. call `popen` with either CMD_ME or CMD_ALL
                     //  - depends on command line option "-m"
@@ -182,17 +242,35 @@ int main(int argc, char *argv[])
                     //  - Chaney used simple while loop with `fgets()`
                     //3. call `pclose()` on the stream returned from `popen()`
                     //  - IMPORTANT: forgetting to do this WILL result in memory leaks
+
+                    if(to_monitor)
+                    {
+                        cmd = CMD_ME;
+                    }
+
+                    if((file = popen(cmd, "r")) != NULL)
+                    {
+                        while((fgets(buffer, BUFLEN, file)) != NULL)
+                        {
+                            //add width option formatting here
+                            printf("%s", buffer);
+                        }
+                        pclose(file);
+                    }
                 }
 
             }
+            //increment counter
+            if(count != DEFAULT_COUNT)
+            {
+                ++counter;
+            }
         }
-        tcsetattr(STDIN_FILENO, TCSANOW, &original_termios);
     }
-    //reset terminal attributes back to initial settings - per Chaney's lab instructions
 
-    //temp print statement
-    fprintf(stdout, "\nThe following values arguments have been provided:");
-    fprintf(stdout, "\n\t interval: %d, count: %d, width: %d\n", interval, count, width);
+    //reset terminal attributes back to initial settings - per Chaney's lab instructions
+    tcsetattr(STDIN_FILENO, TCSANOW, &original_termios);
+    exit(EXIT_SUCCESS);
 }
 
 void handle_signals(int sig)

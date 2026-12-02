@@ -47,14 +47,14 @@ clean:
 TAR_FILE= ${LOGNAME}-$(ASSIGNMENT).tar.gz
 tar: clean
 	rm -f $(TAR_FILE)
-	tar cvaf $(TAR_FILE) $(PROGS).[c] [Mm]akefile
+	tar cvaf $(TAR_FILE) $(PROGS).[ch] [Mm]akefile
 	tar tvaf $(TAR_FILE)
 
-test: all
-	./$(PROGS)-test.bash
+ARGS= -v
+ARGS+= -c 4 -i 2
 
-ARGS=
-ARGS+=
-gdb: all
+test: all
+	./$(PROGS) $(ARGS)
 
 val: all
+	valgrind ./$(PROGS) $(ARGS)

@@ -49,22 +49,18 @@
 #define HELP 'h'
 #define OPTIONS "i:c:w:vhm"
 
-#define QUIT 'q'
-#define INVALID_CMD_OPTION 0
-
 //add defualt values
+#define QUIT "q"
+#define BUFLEN 10
 #define DEFAULT_NUM_PROC 25 
 #define DEFAULT_INTERVAL 2 //seconds
 #define DEFAULT_COUNT 0 //don't stop
 #define DEFAULT_WIDTH 100
 
-#define TIMERFD_NO 1
-//poll macros
 #define NUM_OF_FDS 2
-#define TIMEOUT_PARAM 1
+#define TIMERFD_NO 1
+#define TIMEOUT_PARAM -1
 
-//taken from man sigaction(2) example
-struct sigaction act = { 0 };
 
 //user defined methods
 void help(char *);
