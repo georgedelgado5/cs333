@@ -54,11 +54,6 @@ int main(int argc, char *argv[])
     {
         int opt = 0;
 
-        //major issues still exist...
-        //  - "count" and "interval" can cause issues if values given are unrealistic
-        //      - Example:
-        //          count = 100 and interval = 2
-        //          From the OS side, no big deal; From a human readable side, not realistic
         while((opt = getopt(argc, argv, OPTIONS)) != -1)
         {
             switch(opt)
@@ -67,13 +62,22 @@ int main(int argc, char *argv[])
                     to_monitor = true;
                     break;
                 case INTERVAL:
-                    sscanf(optarg, "%d", &interval);
+                    if(0 == sscanf(optarg, "%d", &interval))
+                    {
+                        interval = DEFAULT_INTERVAL;
+                    }
                     break;
                 case COUNT:
-                    sscanf(optarg, "%d", &count);
+                    if(0 == sscanf(optarg, "%d", &count)) 
+                    {
+                        count = FALLBACK_COUNT;
+                    }
                     break;
                 case WIDTH:
-                    sscanf(optarg, "%d", &width);
+                    if(0 == sscanf(optarg, "%d", &width))
+                    {
+                        width = DEFAULT_WIDTH;
+                    }
                     break;
                 case VERBOSE:
                     is_verbose = true;
@@ -101,8 +105,16 @@ int main(int argc, char *argv[])
         printf("interval: %-d\n", interval);
         printf("count   : %-d\n", count);
         printf("width   : %-d\n", width);
-        //pause for "x" second(s) to display AND read verbose text
-        //sleep(1);
+    }
+
+    if(interval > MAX_INTERVAL)
+    {
+        interval = MAX_INTERVAL;
+    }
+
+    if(width > DEFAULT_WIDTH)
+    {
+        width = DEFAULT_WIDTH;
     }
     
     //set up signals after getopt loop -> see man sigaction(2)
@@ -219,7 +231,7 @@ int main(int argc, char *argv[])
                 {
                     //per Chaney, nothing to do with read data because we already know the timer went off
                     char *cmd = CMD_ALL;
-                    char buffer[BUFLEN] = {'\0'};
+                    char buffer[MAX_BUFLEN] = {'\0'};
                     
                     //clear data
                     uint64_t expirations = 0; 
@@ -250,10 +262,15 @@ int main(int argc, char *argv[])
 
                     if((file = popen(cmd, "r")) != NULL)
                     {
-                        while((fgets(buffer, BUFLEN, file)) != NULL)
+                        while((fgets(buffer, MAX_BUFLEN, file)) != NULL)
                         {
-                            //add width option formatting here
-                            printf("%s", buffer);
+                            if(strlen(buffer) > (size_t) width)
+                                    {
+                                        buffer[width] = '\n';
+                                        buffer[width + 1] = '\0';
+                                    }
+                                    //add width option formatting here
+                                    printf("%s", buffer);
                         }
                         pclose(file);
                     }

@@ -52,15 +52,17 @@
 //add defualt values
 #define QUIT "q"
 #define BUFLEN 10
+#define MAX_BUFLEN 6000 //from Chaney
 #define DEFAULT_NUM_PROC 25 
 #define DEFAULT_INTERVAL 2 //seconds
+#define MAX_INTERVAL 10 //from Chaney              
 #define DEFAULT_COUNT 0 //don't stop
+#define FALLBACK_COUNT 5 //copied from Chaney's header file                    
 #define DEFAULT_WIDTH 100
 
 #define NUM_OF_FDS 2
 #define TIMERFD_NO 1
 #define TIMEOUT_PARAM -1
-
 
 //user defined methods
 void help(char *);
