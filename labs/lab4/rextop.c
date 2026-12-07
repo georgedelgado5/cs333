@@ -111,11 +111,6 @@ int main(int argc, char *argv[])
     {
         interval = MAX_INTERVAL;
     }
-
-    if(width > DEFAULT_WIDTH)
-    {
-        width = DEFAULT_WIDTH;
-    }
     
     //set up signals after getopt loop -> see man sigaction(2)
     act.sa_handler = handle_signals;

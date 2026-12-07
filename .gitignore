@@ -20,7 +20,7 @@
 *.s1txt
 
 #ignore bash scripts/files
-*.bash
+*-test.bash
 
 #c compile
 *.obj
@@ -30,9 +30,6 @@
 *.swp
 *.swo
 
-#executables
-*.out
-*.exe
 
 #relative directories
 #lab0
@@ -48,3 +45,18 @@
 /labs/lab3/disk
 #lab4
 /labs/lab4/Lab4
+#lab5
+# nothing
+#lab6
+aphid
+#lab7
+/labs/lab7
+
+
+
+
+
+
+#executables
+*.out
+*.exe
